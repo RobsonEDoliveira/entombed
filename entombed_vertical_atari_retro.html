@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Entombed Vertical - Atari 2600 Edition</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #050508;
+            --crt-glow: rgba(255, 255, 255, 0.03);
+            --accent: #facc15;
+            --danger: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: #ffffff;
+            font-family: 'Press Start 2P', monospace;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            padding: 8px;
+        }
+
+        /* Moldura estilo TV/Monitor CRT Retrô */
+        .arcade-cabinet {
+            width: 100%;
+            max-width: 520px;
+            background: #111118;
+            border: 4px solid #333344;
+            border-radius: 16px;
+            padding: 12px;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.9), inset 0 0 15px rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            position: relative;
+        }
+
+        /* Placar Superior estilo Arcade */
+        .hud {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            background: #000000;
+            border: 3px solid #2a2a38;
+            border-radius: 8px;
+            padding: 8px 6px;
+            text-align: center;
+            align-items: center;
+        }
+
+        .hud-item {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .hud-label {
+            font-size: 8px;
+            color: #9ca3af;
+            letter-spacing: 0.5px;
+        }
+
+        .hud-value {
+            font-size: 13px;
+            color: #facc15;
+            text-shadow: 2px 2px 0px #000;
+        }
+
+        .hud-value.hi-score {
+            color: #38bdf8;
+        }
+
+        .hud-value.charges {
+            color: #f43f5e;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+        }
+
+        /* Botão de Som e Barra de Nível */
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 4px;
+            font-size: 9px;
+            color: #a1a1aa;
+        }
+
+        .btn-icon {
+            background: #1e1e2c;
+            border: 2px solid #475569;
+            color: #fff;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 8px;
+            padding: 6px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: transform 0.1s, background 0.15s;
+        }
+
+        .btn-icon:hover {
+            background: #334155;
+        }
+
+        .btn-icon:active {
+            transform: scale(0.95);
+        }
+
+        /* Área do Canvas com Efeito Scanlines */
+        .canvas-wrapper {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 4 / 5;
+            max-height: 62vh;
+            background: #000;
+            border: 4px solid #262636;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: inset 0 0 25px rgba(0, 0, 0, 0.9);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        /* Scanlines CRT */
+        .scanlines {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                to bottom,
+                rgba(255, 255, 255, 0),
+                rgba(255, 255, 255, 0) 50%,
+                rgba(0, 0, 0, 0.22) 50%,
+                rgba(0, 0, 0, 0.22)
+            );
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        /* Telas Sobrepostas (Início / Game Over) */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(5, 5, 12, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 18px;
+            z-index: 10;
+            gap: 14px;
+        }
+
+        .overlay.hidden {
+            display: none;
+        }
+
+        .game-title {
+            font-size: 20px;
+            line-height: 1.4;
+            color: #facc15;
+            text-shadow: 4px 4px 0 #b45309, -2px -2px 0 #78350f;
+            animation: pulseTitle 1.6s infinite alternate;
+        }
+
+        @keyframes pulseTitle {
+            from { transform: scale(1); }
+            to { transform: scale(1.04); }
+        }
+
+        .instructions {
+            font-size: 9px;
+            line-height: 1.8;
+            color: #e2e8f0;
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px dashed #475569;
+            padding: 12px;
+            border-radius: 8px;
+            max-width: 95%;
+        }
+
+        .instructions span {
+            color: #38bdf8;
+        }
+
+        .instructions .highlight {
+            color: #f43f5e;
+        }
+
+        .btn-primary {
+            background: linear-gradient(180deg, #facc15 0%, #ca8a04 100%);
+            color: #000;
+            border: 3px solid #fef08a;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 12px;
+            padding: 12px 22px;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #854d0e;
+            transition: transform 0.08s, box-shadow 0.08s;
+        }
+
+        .btn-primary:hover {
+            filter: brightness(1.1);
+        }
+
+        .btn-primary:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #854d0e;
+        }
+
+        .gameover-title {
+            font-size: 22px;
+            color: #ef4444;
+            text-shadow: 3px 3px 0 #7f1d1d;
+        }
+
+        .final-stats {
+            font-size: 10px;
+            line-height: 2;
+            color: #f8fafc;
+        }
+
+        /* Controles Touch para Celular */
+        .touch-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding: 4px 2px 0;
+        }
+
+        .dpad {
+            display: grid;
+            grid-template-columns: repeat(3, 44px);
+            grid-template-rows: repeat(2, 42px);
+            gap: 4px;
+        }
+
+        .dpad-btn {
+            background: #1e293b;
+            border: 2px solid #475569;
+            border-bottom: 4px solid #0f172a;
+            color: #e2e8f0;
+            border-radius: 8px;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .dpad-btn:active {
+            transform: translateY(2px);
+            background: #334155;
+            border-bottom-width: 2px;
+        }
+
+        .dpad-empty {
+            visibility: hidden;
+        }
+
+        .action-btn {
+            width: 112px;
+            height: 82px;
+            background: linear-gradient(180deg, #f43f5e 0%, #be123c 100%);
+            border: 3px solid #fda4af;
+            border-bottom: 6px solid #881337;
+            border-radius: 14px;
+            color: #fff;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 9px;
+            line-height: 1.4;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            box-shadow: 0 4px 10px rgba(244, 63, 94, 0.3);
+        }
+
+        .action-btn:active {
+            transform: translateY(4px);
+            border-bottom-width: 2px;
+        }
+
+        @media (min-width: 640px) {
+            .hud-label { font-size: 9px; }
+            .hud-value { font-size: 15px; }
+            .game-title { font-size: 24px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="arcade-cabinet">
+        <!-- Barra de status superior -->
+        <div class="top-bar">
+            <span id="levelDisplay">NÍVEL 1</span>
+            <button id="soundToggle" class="btn-icon" aria-label="Alternar som">SOM: ON</button>
+        </div>
+
+        <!-- Placar estilo Arcade -->
+        <div class="hud">
+            <div class="hud-item">
+                <span class="hud-label">PONTOS</span>
+                <span id="scoreDisplay" class="hud-value">00000</span>
+            </div>
+            <div class="hud-item">
+                <span class="hud-label">RECORDE</span>
+                <span id="hiScoreDisplay" class="hud-value hi-score">00000</span>
+            </div>
+            <div class="hud-item">
+                <span class="hud-label">QUEBRA</span>
+                <span id="chargesDisplay" class="hud-value charges">⚡ 3</span>
+            </div>
+        </div>
+
+        <!-- Área Principal do Jogo -->
+        <div class="canvas-wrapper">
+            <canvas id="gameCanvas"></canvas>
+            <div class="scanlines"></div>
+
+            <!-- Tela Inicial -->
+            <div id="startScreen" class="overlay">
+                <h1 class="game-title">ENTOMBED<br>VERTICAL</h1>
+                <div class="instructions">
+                    O labirinto desce sem parar!<br><br>
+                    <span>SETAS / WASD</span>: Mover<br>
+                    <span class="highlight">ESPAÇO</span>: Quebrar parede<br>
+                    <span>★ BRILHANTE</span>: +1 Quebra-Parede<br><br>
+                    Não deixe as paredes te empurrarem para fora da tela!
+                </div>
+                <button id="startBtn" class="btn-primary">INICIAR JOGO</button>
+            </div>
+
+            <!-- Tela de Game Over -->
+            <div id="gameOverScreen" class="overlay hidden">
+                <h2 class="gameover-title">FIM DE JOGO</h2>
+                <div class="final-stats">
+                    PONTOS: <span id="finalScore" style="color:#facc15">0</span><br>
+                    RECORDE: <span id="finalHiScore" style="color:#38bdf8">0</span><br>
+                    NÍVEL ALCANÇADO: <span id="finalLevel" style="color:#4ade80">1</span>
+                </div>
+                <button id="restartBtn" class="btn-primary">JOGAR NOVAMENTE</button>
+            </div>
+        </div>
+
+        <!-- Controles Touch (Úteis no celular e tablet) -->
+        <div class="touch-controls">
+            <div class="dpad">
+                <div class="dpad-empty"></div>
+                <button class="dpad-btn" id="btnUp" aria-label="Cima">▲</button>
+                <div class="dpad-empty"></div>
+                <button class="dpad-btn" id="btnLeft" aria-label="Esquerda">◀</button>
+                <button class="dpad-btn" id="btnDown" aria-label="Baixo">▼</button>
+                <button class="dpad-btn" id="btnRight" aria-label="Direita">▶</button>
+            </div>
+            <button class="action-btn" id="btnBreak" aria-label="Quebrar parede">
+                <span style="font-size:16px">⚡</span>
+                <span>QUEBRAR<br>(ESPAÇO)</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ==========================================
+         * SINTETIZADOR DE ÁUDIO RETRÔ (Web Audio API)
+         * ==========================================
+         */
+        class RetroSound {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggle() {
+                this.enabled = !this.enabled;
+                return this.enabled;
+            }
+
+            playTone(freq, type, duration, vol = 0.08, slideTo = null) {
+                if (!this.enabled || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                if (slideTo) {
+                    osc.frequency.exponentialRampToValueAtTime(slideTo, this.ctx.currentTime + duration);
+                }
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+            }
+
+            step() {
+                this.playTone(160, 'square', 0.04, 0.03, 90);
+            }
+
+            breakWall() {
+                this.playTone(280, 'sawtooth', 0.14, 0.12, 50);
+                setTimeout(() => this.playTone(120, 'square', 0.12, 0.09, 40), 50);
+            }
+
+            pickup() {
+                this.playTone(523.25, 'square', 0.08, 0.08);
+                setTimeout(() => this.playTone(659.25, 'square', 0.08, 0.08), 70);
+                setTimeout(() => this.playTone(783.99, 'square', 0.14, 0.09), 140);
+            }
+
+            levelUp() {
+                const notes = [330, 440, 554, 659];
+                notes.forEach((n, i) => {
+                    setTimeout(() => this.playTone(n, 'square', 0.1, 0.07), i * 80);
+                });
+            }
+
+            gameOver() {
+                const notes = [300, 260, 220, 150];
+                notes.forEach((n, i) => {
+                    setTimeout(() => this.playTone(n, 'sawtooth', 0.22, 0.1, n * 0.6), i * 160);
+                });
+            }
+        }
+
+        const sound = new RetroSound();
+
+        /**
+         * ==========================================
+         * CONFIGURAÇÃO DO JOGO & PALETAS ATARI 2600
+         * ==========================================
+         */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Grade lógica do labirinto (simétrica: 20 colunas)
+        const COLS = 20;
+        const HALF_COLS = COLS / 2;
+        const VISIBLE_ROWS = 24;
+        const TILE = 20; // Tamanho virtual de cada bloco (400 x 480)
+        canvas.width = COLS * TILE;
+        canvas.height = VISIBLE_ROWS * TILE;
+
+        // Paletas vibrantes inspiradas no Atari 2600 que mudam por nível
+        const PALETTES = [
+            { wall: '#e11d48', highlight: '#fb7185', shadow: '#881337', bg: '#09090b' }, // Vermelho Carmesim
+            { wall: '#2563eb', highlight: '#60a5fa', shadow: '#1e3a8a', bg: '#060814' }, // Azul Cobalto
+            { wall: '#16a34a', highlight: '#4ade80', shadow: '#14532d', bg: '#061209' }, // Verde Esmeralda
+            { wall: '#d97706', highlight: '#fbbf24', shadow: '#78350f', bg: '#120a04' }, // Âmbar Dourado
+            { wall: '#9333ea', highlight: '#c084fc', shadow: '#581c87', bg: '#0d0614' }, // Roxo Neon
+            { wall: '#0891b2', highlight: '#22d3ee', shadow: '#164e63', bg: '#041014' }  // Ciano Elétrico
+        ];
+
+        // Elementos de UI
+        const scoreEl = document.getElementById('scoreDisplay');
+        const hiScoreEl = document.getElementById('hiScoreDisplay');
+        const chargesEl = document.getElementById('chargesDisplay');
+        const levelEl = document.getElementById('levelDisplay');
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const soundToggle = document.getElementById('soundToggle');
+
+        // Estado do Jogo
+        let gameState = 'START'; // START, PLAYING, GAMEOVER
+        let rows = [];           // Array de linhas do labirinto (cada linha tem .tiles[20] e .item)
+        let scrollOffset = 0;    // Deslocamento suave vertical em pixels (0 -> TILE)
+        let scrollSpeed = 52;    // Pixels por segundo (aumenta com o nível)
+        let score = 0;
+        let hiScore = parseInt(localStorage.getItem('entombed_vertical_hi') || '0', 10);
+        let level = 1;
+        let charges = 3;
+        let rowCounter = 0;
+        let lastTime = 0;
+        let particles = [];
+        let screenShake = 0;
+        let stepTimer = 0;
+
+        // Jogador (explorador pixelado)
+        const player = {
+            x: Math.floor(COLS / 2) * TILE + 2,
+            y: Math.floor(VISIBLE_ROWS * 0.65) * TILE,
+            w: TILE - 4,
+            h: TILE - 4,
+            speed: 145,
+            facingX: 0,
+            facingY: -1, // Começa olhando para cima
+            animFrame: 0,
+            animTimer: 0
+        };
+
+        // Controles
+        const keys = {
+            left: false,
+            right: false,
+            up: false,
+            down: false
+        };
+
+        hiScoreEl.textContent = String(hiScore).padStart(5, '0');
+
+        /**
+         * ==========================================
+         * GERAÇÃO PROCEDURAL DO LABIRINTO (ESTILO ENTOMBED)
+         * ==========================================
+         * Cria corredores simétricos que descem de cima para baixo,
+         * garantindo sempre passagens navegáveis e colocando itens
+         * de "Quebra-Parede" ocasionalmente.
+         */
+        function generateRow(prevRow) {
+            const tiles = new Array(COLS).fill(0);
+            const half = new Array(HALF_COLS).fill(0);
+
+            // Bordas externas sempre são paredes (colunas 0 e 19)
+            half[0] = 1;
+
+            // Se não houver linha anterior, abre uma área inicial confortável
+            if (!prevRow) {
+                for (let c = 1; c < HALF_COLS; c++) half[c] = 0;
+            } else {
+                // Copia parcialmente ou alterna corredores para criar estilo "catacumba"
+                const isWallPatternRow = (rowCounter % 2 === 0);
+                let openCount = 0;
+
+                if (isWallPatternRow) {
+                    for (let c = 1; c < HALF_COLS; c++) {
+                        // Mantém corredores verticais ou cria desvios
+                        const aboveWall = prevRow.tiles[c] === 1;
+                        let prob = aboveWall ? 0.55 : 0.42;
+                        half[c] = Math.random() < prob ? 1 : 0;
+                    }
+
+                    // Garante que não fique uma linha 100% fechada no lado esquerdo
+                    for (let c = 1; c < HALF_COLS; c++) {
+                        if (half[c] === 0) openCount++;
+                    }
+                    if (openCount < 2) {
+                        const forced = 1 + Math.floor(Math.random() * (HALF_COLS - 2));
+                        half[forced] = 0;
+                        half[Math.min(HALF_COLS - 1, forced + 1)] = 0;
+                    }
+                } else {
+                    // Linhas ímpares tendem a ser mais abertas para permitir manobras horizontais
+                    for (let c = 1; c < HALF_COLS; c++) {
+                        half[c] = (prevRow.tiles[c] === 1 && Math.random() < 0.38) ? 1 : 0;
+                    }
+                }
+
+                // Garante uma abertura próxima ao centro a cada poucas linhas
+                if (rowCounter % 4 === 0) {
+                    half[HALF_COLS - 1] = 0;
+                }
+            }
+
+            // Espelha simetricamente para formar as 20 colunas
+            for (let c = 0; c < HALF_COLS; c++) {
+                tiles[c] = half[c];
+                tiles[COLS - 1 - c] = half[c];
+            }
+
+            // Possibilidade de gerar um item "Quebra-Parede" brilhante em espaço vazio
+            let item = null;
+            if (prevRow && rowCounter > 8 && Math.random() < 0.085) {
+                const freeCols = [];
+                for (let c = 2; c < COLS - 2; c++) {
+                    if (tiles[c] === 0) freeCols.push(c);
+                }
+                if (freeCols.length > 0) {
+                    const col = freeCols[Math.floor(Math.random() * freeCols.length)];
+                    item = { col, collected: false };
+                }
+            }
+
+            rowCounter++;
+            return { tiles, item };
+        }
+
+        function initMaze() {
+            rows = [];
+            rowCounter = 0;
+            // Cria linhas suficientes para preencher a tela + 2 extras no topo
+            for (let r = 0; r < VISIBLE_ROWS + 2; r++) {
+                // As primeiras 10 linhas (parte inferior onde o jogador começa) são mais abertas
+                if (r > VISIBLE_ROWS - 9) {
+                    const tiles = new Array(COLS).fill(0);
+                    tiles[0] = 1;
+                    tiles[COLS - 1] = 1;
+                    rows.push({ tiles, item: null });
+                } else {
+                    const prev = rows.length > 0 ? rows[0] : null;
+                    rows.unshift(generateRow(prev));
+                }
+            }
+        }
+
+        /**
+         * ==========================================
+         * INÍCIO E REINÍCIO DO JOGO
+         * ==========================================
+         */
+        function startGame() {
+            sound.init();
+            gameState = 'PLAYING';
+            score = 0;
+            level = 1;
+            charges = 3;
+            scrollOffset = 0;
+            scrollSpeed = 52;
+            particles = [];
+            screenShake = 0;
+
+            initMaze();
+
+            player.x = (COLS / 2) * TILE - player.w / 2;
+            player.y = (VISIBLE_ROWS - 5) * TILE;
+            player.facingX = 0;
+            player.facingY = -1;
+
+            updateHUD();
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            lastTime = performance.now();
+        }
+
+        function updateHUD() {
+            scoreEl.textContent = String(Math.floor(score)).padStart(5, '0');
+            if (score > hiScore) {
+                hiScore = Math.floor(score);
+                localStorage.setItem('entombed_vertical_hi', String(hiScore));
+            }
+            hiScoreEl.textContent = String(hiScore).padStart(5, '0');
+            chargesEl.textContent = `⚡ ${charges}`;
+            levelEl.textContent = `NÍVEL ${level}`;
+        }
+
+        /**
+         * ==========================================
+         * COLISÃO E MECÂNICA DE QUEBRA-PAREDE
+         * ==========================================
+         */
+        function isWallAtPixel(px, py) {
+            const col = Math.floor(px / TILE);
+            const rowFloat = (py - scrollOffset) / TILE + 1;
+            const row = Math.floor(rowFloat);
+
+            if (col < 0 || col >= COLS) return true;
+            if (row < 0 || row >= rows.length) return false;
+            return rows[row].tiles[col] === 1;
+        }
+
+        function rectCollidesWithWall(rx, ry, rw, rh) {
+            const margin = 1;
+            return (
+                isWallAtPixel(rx + margin, ry + margin) ||
+                isWallAtPixel(rx + rw - margin, ry + margin) ||
+                isWallAtPixel(rx + margin, ry + rh - margin) ||
+                isWallAtPixel(rx + rw - margin, ry + rh - margin)
+            );
+        }
+
+        function spawnParticles(x, y, color, count = 12) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x,
+                    y,
+                    vx: (Math.random() - 0.5) * 180,
+                    vy: (Math.random() - 0.5) * 180,
+                    size: 3 + Math.random() * 4,
+                    color,
+                    life: 0.35 + Math.random() * 0.25
+                });
+            }
+        }
+
+        function useMakeBreak() {
+            if (gameState !== 'PLAYING' || charges <= 0) return;
+
+            const centerX = player.x + player.w / 2;
+            const centerY = player.y + player.h / 2;
+            const pCol = Math.floor(centerX / TILE);
+            const pRow = Math.floor((centerY - scrollOffset) / TILE + 1);
+
+            // Prioridade: direção que o jogador está olhando, depois cima, esquerda, direita, baixo
+            const candidates = [
+                { dc: player.facingX, dr: player.facingY },
+                { dc: 0, dr: -1 },
+                { dc: -1, dr: 0 },
+                { dc: 1, dr: 0 },
+                { dc: 0, dr: 1 }
+            ];
+
+            const pal = PALETTES[(level - 1) % PALETTES.length];
+
+            for (const dir of candidates) {
+                const tc = pCol + dir.dc;
+                const tr = pRow + dir.dr;
+                // Não permite quebrar as bordas extremas da tela (0 e COLS-1)
+                if (tc <= 0 || tc >= COLS - 1) continue;
+                if (tr >= 0 && tr < rows.length && rows[tr].tiles[tc] === 1) {
+                    rows[tr].tiles[tc] = 0;
+                    charges--;
+                    screenShake = 6;
+                    sound.breakWall();
+
+                    const wx = tc * TILE + TILE / 2;
+                    const wy = (tr - 1) * TILE + scrollOffset + TILE / 2;
+                    spawnParticles(wx, wy, pal.highlight, 14);
+                    spawnParticles(wx, wy, pal.wall, 10);
+                    updateHUD();
+                    return;
+                }
+            }
+        }
+
+        /**
+         * ==========================================
+         * ATUALIZAÇÃO DA LÓGICA (UPDATE)
+         * ==========================================
+         */
+        function update(dt) {
+            if (gameState !== 'PLAYING') return;
+
+            // 1. Rolagem do labirinto de cima para baixo
+            scrollOffset += scrollSpeed * dt;
+            score += dt * (8 + level * 2);
+
+            // Quando uma linha completa desce
+            if (scrollOffset >= TILE) {
+                scrollOffset -= TILE;
+                rows.pop();
+                rows.unshift(generateRow(rows[0]));
+            }
+
+            // Aumento de nível e velocidade a cada 250 pontos
+            const newLevel = Math.floor(score / 250) + 1;
+            if (newLevel > level) {
+                level = newLevel;
+                scrollSpeed = Math.min(135, 52 + (level - 1) * 9);
+                sound.levelUp();
+            }
+
+            // Empurra o jogador junto com o labirinto se ele estiver parado encostado numa parede acima
+            const prevY = player.y;
+
+            // 2. Movimento horizontal do jogador
+            let moveX = 0;
+            let moveY = 0;
+            if (keys.left) moveX -= 1;
+            if (keys.right) moveX += 1;
+            if (keys.up) moveY -= 1;
+            if (keys.down) moveY += 1;
+
+            if (moveX !== 0 || moveY !== 0) {
+                player.facingX = moveX !== 0 ? moveX : 0;
+                player.facingY = moveX === 0 ? moveY : 0;
+                player.animTimer += dt;
+                if (player.animTimer > 0.12) {
+                    player.animFrame = (player.animFrame + 1) % 2;
+                    player.animTimer = 0;
+                }
+                stepTimer += dt;
+                if (stepTimer > 0.16) {
+                    sound.step();
+                    stepTimer = 0;
+                }
+            }
+
+            const nextX = player.x + moveX * player.speed * dt;
+            if (!rectCollidesWithWall(nextX, player.y, player.w, player.h)) {
+                player.x = nextX;
+            }
+
+            const nextY = player.y + moveY * player.speed * dt;
+            if (!rectCollidesWithWall(player.x, nextY, player.w, player.h)) {
+                player.y = Math.max(TILE * 0.5, nextY);
+            }
+
+            // Se uma parede desceu sobre o jogador, empurra ele para baixo
+            while (rectCollidesWithWall(player.x, player.y, player.w, player.h)) {
+                player.y += 1.5;
+                if (player.y > canvas.height + TILE) break;
+            }
+
+            // 3. Coleta de itens (Quebra-Parede)
+            const pcx = player.x + player.w / 2;
+            const pcy = player.y + player.h / 2;
+            for (let r = 0; r < rows.length; r++) {
+                const rowObj = rows[r];
+                if (rowObj.item && !rowObj.item.collected) {
+                    const ix = rowObj.item.col * TILE + TILE / 2;
+                    const iy = (r - 1) * TILE + scrollOffset + TILE / 2;
+                    const dist = Math.hypot(pcx - ix, pcy - iy);
+                    if (dist < TILE * 0.8) {
+                        rowObj.item.collected = true;
+                        charges++;
+                        score += 50;
+                        sound.pickup();
+                        spawnParticles(ix, iy, '#facc15', 12);
+                    }
+                }
+            }
+
+            // 4. Partículas e tremor de tela
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.life -= dt;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            if (screenShake > 0) {
+                screenShake = Math.max(0, screenShake - dt * 25);
+            }
+
+            updateHUD();
+
+            // 5. Condição de Game Over (empurrado para fora da borda inferior)
+            if (player.y + player.h >= canvas.height + 2) {
+                triggerGameOver();
+            }
+        }
+
+        function triggerGameOver() {
+            gameState = 'GAMEOVER';
+            sound.gameOver();
+            document.getElementById('finalScore').textContent = String(Math.floor(score));
+            document.getElementById('finalHiScore').textContent = String(hiScore);
+            document.getElementById('finalLevel').textContent = String(level);
+            gameOverScreen.classList.remove('hidden');
+        }
+
+        /**
+         * ==========================================
+         * RENDERIZAÇÃO (ESTILO ATARI 2600 PIXELADO)
+         * ==========================================
+         */
+        function drawPlayer(px, py) {
+            const w = player.w;
+            const h = player.h;
+            const frame = player.animFrame;
+
+            // Sombra sutil
+            ctx.fillStyle = 'rgba(0,0,0,0.4)';
+            ctx.fillRect(px + 2, py + h - 2, w - 4, 3);
+
+            // Chapéu / Cabeça (Amarelo retrô)
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(px + 3, py + 1, w - 6, 5);
+            // Olhos
+            ctx.fillStyle = '#000';
+            ctx.fillRect(px + 5, py + 3, 2, 2);
+            ctx.fillRect(px + w - 7, py + 3, 2, 2);
+
+            // Corpo (Ciano/Branco Atari)
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(px + 2, py + 6, w - 4, 6);
+
+            // Pernas animadas
+            ctx.fillStyle = '#f8fafc';
+            if (frame === 0) {
+                ctx.fillRect(px + 3, py + 12, 4, 4);
+                ctx.fillRect(px + w - 7, py + 12, 4, 3);
+            } else {
+                ctx.fillRect(px + 3, py + 12, 4, 3);
+                ctx.fillRect(px + w - 7, py + 12, 4, 4);
+            }
+        }
+
+        function draw() {
+            const pal = PALETTES[(level - 1) % PALETTES.length];
+
+            ctx.save();
+            // Tremor de tela ao quebrar parede
+            if (screenShake > 0) {
+                const sx = (Math.random() - 0.5) * screenShake;
+                const sy = (Math.random() - 0.5) * screenShake;
+                ctx.translate(sx, sy);
+            }
+
+            // Fundo escuro do nível
+            ctx.fillStyle = pal.bg;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Desenha o labirinto
+            for (let r = 0; r < rows.length; r++) {
+                const y = (r - 1) * TILE + scrollOffset;
+                if (y > canvas.height || y + TILE < 0) continue;
+
+                const rowTiles = rows[r].tiles;
+                for (let c = 0; c < COLS; c++) {
+                    if (rowTiles[c] === 1) {
+                        const x = c * TILE;
+
+                        // Bloco principal vibrante
+                        ctx.fillStyle = pal.wall;
+                        ctx.fillRect(x, y, TILE, TILE);
+
+                        // Efeito pixelado de tijolo Atari (brilho topo/esquerda)
+                        ctx.fillStyle = pal.highlight;
+                        ctx.fillRect(x, y, TILE, 3);
+                        ctx.fillRect(x, y, 3, TILE);
+
+                        // Sombra inferior/direita
+                        ctx.fillStyle = pal.shadow;
+                        ctx.fillRect(x, y + TILE - 3, TILE, 3);
+                        ctx.fillRect(x + TILE - 3, y, 3, TILE);
+                    }
+                }
+
+                // Item coletável "Quebra-Parede" brilhante
+                const item = rows[r].item;
+                if (item && !item.collected) {
+                    const ix = item.col * TILE + TILE / 2;
+                    const iy = y + TILE / 2;
+                    const pulse = Math.sin(performance.now() * 0.01) * 2;
+
+                    ctx.fillStyle = '#facc15';
+                    ctx.fillRect(ix - 5 - pulse / 2, iy - 5 - pulse / 2, 10 + pulse, 10 + pulse);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(ix - 2, iy - 2, 4, 4);
+                }
+            }
+
+            // Desenha o jogador
+            drawPlayer(player.x, player.y);
+
+            // Partículas
+            for (const p of particles) {
+                ctx.fillStyle = p.color;
+                ctx.fillRect(p.x, p.y, p.size, p.size);
+            }
+
+            ctx.restore();
+        }
+
+        function gameLoop(timestamp) {
+            const dt = Math.min(0.05, (timestamp - lastTime) / 1000 || 0);
+            lastTime = timestamp;
+
+            update(dt);
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        /**
+         * ==========================================
+         * EVENTOS DE TECLADO, TOUCH E BOTÕES
+         * ==========================================
+         */
+        window.addEventListener('keydown', (e) => {
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+                e.preventDefault();
+            }
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+            if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = true;
+            if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = true;
+            if (e.code === 'Space') {
+                if (gameState === 'PLAYING') {
+                    useMakeBreak();
+                } else {
+                    startGame();
+                }
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+            if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = false;
+            if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = false;
+        });
+
+        // Controles touch na tela
+        function bindTouchButton(id, keyName) {
+            const btn = document.getElementById(id);
+            const press = (e) => { e.preventDefault(); sound.init(); keys[keyName] = true; };
+            const release = (e) => { e.preventDefault(); keys[keyName] = false; };
+            btn.addEventListener('mousedown', press);
+            btn.addEventListener('mouseup', release);
+            btn.addEventListener('mouseleave', release);
+            btn.addEventListener('touchstart', press, { passive: false });
+            btn.addEventListener('touchend', release, { passive: false });
+            btn.addEventListener('touchcancel', release, { passive: false });
+        }
+
+        bindTouchButton('btnLeft', 'left');
+        bindTouchButton('btnRight', 'right');
+        bindTouchButton('btnUp', 'up');
+        bindTouchButton('btnDown', 'down');
+
+        const btnBreak = document.getElementById('btnBreak');
+        btnBreak.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            sound.init();
+            useMakeBreak();
+        }, { passive: false });
+        btnBreak.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            sound.init();
+            useMakeBreak();
+        });
+
+        document.getElementById('startBtn').addEventListener('click', startGame);
+        document.getElementById('restartBtn').addEventListener('click', startGame);
+
+        soundToggle.addEventListener('click', () => {
+            sound.init();
+            const isOn = sound.toggle();
+            soundToggle.textContent = isOn ? 'SOM: ON' : 'SOM: OFF';
+        });
+
+        // Inicia o loop de renderização após o carregamento da página
+        window.onload = () => {
+            initMaze();
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
